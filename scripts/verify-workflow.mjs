@@ -66,12 +66,17 @@ globalThis.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (ke
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
 try {
   const { default: App } = await vite.ssrLoadModule('/src/SimpleApp.jsx')
-  for (const role of ['Administrator', 'Project Manager', 'Client', 'Software Engineer', 'Finance Officer', 'Supplier']) {
+  for (const role of ['Administrator', 'Project Manager', 'Client', 'Software Engineer', 'Finance Officer', 'Supplier', 'Management']) {
     saved.set('novatech-nexus-role-v1', role)
     const html = renderToString(React.createElement(App))
     assert.match(html, /NovaTech Nexus/)
     assert.match(html, /Dashboard/)
     if (role === 'Client') assert.doesNotMatch(html, /Employee Management/)
+    if (role === 'Administrator') assert.match(html, />Employees</)
+    if (role === 'Management') {
+      assert.match(html, /Management Dashboard/)
+      assert.doesNotMatch(html, />Employees<|>Finance<|>Clients</)
+    }
   }
 
   const views = await vite.ssrLoadModule('/src/pages/SimpleViews.jsx')
@@ -89,11 +94,13 @@ try {
     assert.ok(renderToString(React.createElement(views.ProjectDetail, { ...common, project: db.projects[0], tab, setTab: noop })).length > 100)
   }
   const { default: SimpleForm } = await vite.ssrLoadModule('/src/components/SimpleForm.jsx')
-  for (const type of ['request', 'proposal', 'initialPayment', 'client', 'employee', 'supplier', 'supplierPayment', 'task', 'milestone', 'issue', 'change', 'impact', 'meeting', 'feedback', 'finalPayment']) {
-    renderToString(React.createElement(SimpleForm, { modal: { type, id: ['milestone', 'issue', 'feedback'].includes(type) ? project.id : type === 'impact' ? changeId : requestId }, db, projects: db.projects, onClose: noop, onSave: noop }))
+  for (const type of ['request', 'proposal', 'initialPayment', 'client', 'register', 'employee', 'supplier', 'supplierPayment', 'task', 'milestone', 'issue', 'change', 'impact', 'meeting', 'minutes', 'feedback', 'finalPayment']) {
+    renderToString(React.createElement(SimpleForm, { modal: { type, id: ['milestone', 'issue', 'feedback'].includes(type) ? project.id : type === 'impact' ? changeId : type === 'minutes' ? 'MT-101' : requestId }, db, projects: db.projects, error: null, onClose: noop, onSave: noop }))
   }
+  const management = await vite.ssrLoadModule('/src/pages/ManagementDashboard.jsx')
+  assert.match(renderToString(React.createElement(management.default, { db, projects: db.projects, openProject: noop })), /Supplier payment summary/)
 } finally {
   await vite.close()
 }
 
-console.log('Verified the full project workflow, supplier statement, six roles, all views and forms.')
+console.log('Verified the full project workflow, supplier statement, seven roles, all views and forms.')

@@ -4,9 +4,9 @@ export function Button({ children, onClick, type = 'button', secondary = false, 
 
 export function Status({ children }) {
   const value = String(children || '')
-  const tone = ['Approved', 'Completed', 'Confirmed', 'Done', 'On Track', 'Paid', 'Recorded', 'Active'].includes(value) ? 'good'
+  const tone = ['Approved', 'Completed', 'Confirmed', 'Done', 'On Track', 'Paid', 'Recorded', 'Active', 'Held'].includes(value) ? 'good'
     : ['Delayed', 'Rejected', 'Cancelled', 'Overdue'].includes(value) ? 'bad'
-      : ['At Risk', 'Pending Approval', 'Pending Evaluation', 'Awaiting Client', 'Submitted', 'Proposal Sent', 'Payment Recorded'].includes(value) ? 'warn' : 'plain'
+      : ['At Risk', 'Pending Approval', 'Pending Evaluation', 'Awaiting Client', 'Awaiting PM Approval', 'Submitted', 'Proposal Sent', 'Payment Recorded'].includes(value) ? 'warn' : 'plain'
   return <span className={`status status-${tone}`}>{value}</span>
 }
 
@@ -23,6 +23,6 @@ export function DataTable({ columns, rows, empty = 'No records yet.' }) {
   return <div className="table-scroll"><table><thead><tr>{columns.map(column => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id}>{columns.map(column => <td key={column.key}>{column.render ? column.render(row) : row[column.key] ?? '—'}</td>)}</tr>)}</tbody></table></div>
 }
 
-export function FormField({ label, name, type = 'text', children, required = true, defaultValue, min, max, placeholder }) {
-  return <label className="form-field"><span>{label}</span>{children ? <select name={name} required={required} defaultValue={defaultValue ?? ''}>{children}</select> : type === 'textarea' ? <textarea name={name} required={required} defaultValue={defaultValue} rows="3" placeholder={placeholder} /> : <input name={name} type={type} required={required} defaultValue={defaultValue} min={min} max={max} placeholder={placeholder} />}</label>
+export function FormField({ label, name, type = 'text', children, required = true, defaultValue, min, max, step, placeholder }) {
+  return <label className="form-field"><span>{label}</span>{children ? <select name={name} required={required} defaultValue={defaultValue ?? ''}>{children}</select> : type === 'textarea' ? <textarea name={name} required={required} defaultValue={defaultValue} rows="3" placeholder={placeholder} /> : <input name={name} type={type} required={required} defaultValue={defaultValue} min={min} max={max} step={step} placeholder={placeholder} />}</label>
 }

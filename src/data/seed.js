@@ -4,8 +4,8 @@ const date = (offset) => {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
 }
 
-export const roles = ['Administrator', 'Project Manager', 'Client', 'Software Engineer', 'Finance Officer', 'Supplier']
-export const rolePeople = { Administrator: ['Alex Morgan', 'AM'], 'Project Manager': ['Sarah Mitchell', 'SM'], Client: ['Olivia Tan', 'OT'], 'Software Engineer': ['Marcus Lee', 'ML'], 'Finance Officer': ['Emma Wilson', 'EW'], Supplier: ['Ethan Price', 'EP'] }
+export const roles = ['Administrator', 'Project Manager', 'Client', 'Software Engineer', 'Finance Officer', 'Supplier', 'Management']
+export const rolePeople = { Administrator: ['Alex Morgan', 'AM'], 'Project Manager': ['Sarah Mitchell', 'SM'], Client: ['Olivia Tan', 'OT'], 'Software Engineer': ['Marcus Lee', 'ML'], 'Finance Officer': ['Emma Wilson', 'EW'], Supplier: ['Ethan Price', 'EP'], Management: ['Helen Carter', 'HC'] }
 
 export const seedData = () => ({
   clients: [
@@ -24,14 +24,16 @@ export const seedData = () => ({
     { id: 'E-106', name: 'Amir Hassan', role: 'Business Analyst', department: 'Strategy', email: 'amir@novatech.example', allocation: 61, skills: 'Requirements, documentation', availability: 'Available' },
   ],
   suppliers: [
-    { id: 'S-101', name: 'CloudHarbor Systems', category: 'Cloud infrastructure', contact: 'Ethan Price', email: 'ethan@cloudharbor.example', status: 'Approved' },
-    { id: 'S-102', name: 'PixelForge Studio', category: 'Design services', contact: 'Nina Das', email: 'nina@pixelforge.example', status: 'Approved' },
-    { id: 'S-103', name: 'SecureStack Labs', category: 'Security testing', contact: 'Lucas Reed', email: 'lucas@securestack.example', status: 'Pending Approval' },
+    { id: 'S-101', name: 'CloudHarbor Systems', category: 'Cloud infrastructure', contact: 'Ethan Price', email: 'ethan@cloudharbor.example', serviceDescription: 'Managed cloud server hosting', rateAmount: 1400, rateUnit: 'server-month', serviceChargeRate: 5, status: 'Approved' },
+    { id: 'S-102', name: 'PixelForge Studio', category: 'Design services', contact: 'Nina Das', email: 'nina@pixelforge.example', serviceDescription: 'UI design support', rateAmount: 130, rateUnit: 'hour', serviceChargeRate: 3, status: 'Approved' },
+    { id: 'S-103', name: 'SecureStack Labs', category: 'Security testing', contact: 'Lucas Reed', email: 'lucas@securestack.example', serviceDescription: 'Penetration testing', rateAmount: 1950, rateUnit: 'test day', serviceChargeRate: 4, status: 'Pending Approval' },
   ],
   requests: [
     { id: 'R-101', clientId: 'C-101', title: 'Patient Mobile Companion', requirements: 'Mobile access to appointments and care plans.', estimatedBudget: 85000, expectedDate: date(90), status: 'Submitted', proposal: null, initialPayment: 0, projectId: null },
-    { id: 'R-102', clientId: 'C-101', title: 'Clinic Analytics Portal', requirements: 'Operational reports for clinic managers.', estimatedBudget: 65000, expectedDate: date(75), status: 'Proposal Sent', proposal: { cost: 62000, dueDate: date(75), deliverables: 'Dashboard, reports and user guide', terms: 'Initial payment required before confirmation.' }, initialPayment: 0, projectId: null },
-    { id: 'R-103', clientId: 'C-101', title: 'Referral Tracking System', requirements: 'Track referrals between partner clinics.', estimatedBudget: 54000, expectedDate: date(65), status: 'Approved', proposal: { cost: 52000, dueDate: date(65), deliverables: 'Referral register and status reports', terms: 'Initial payment required before confirmation.' }, initialPayment: 0, projectId: null },
+    { id: 'R-102', clientId: 'C-101', title: 'Clinic Analytics Portal', requirements: 'Operational reports for clinic managers.', estimatedBudget: 65000, expectedDate: date(75), status: 'Proposal Sent', proposal: { cost: 62000, dueDate: date(75), deliverables: 'Dashboard, reports and user guide', terms: 'Initial payment required before confirmation.', sentOn: date(-4), responseDeadline: date(10) }, initialPayment: 0, projectId: null },
+    { id: 'R-103', clientId: 'C-101', title: 'Referral Tracking System', requirements: 'Track referrals between partner clinics.', estimatedBudget: 54000, expectedDate: date(65), status: 'Approved', proposal: { cost: 52000, dueDate: date(65), deliverables: 'Referral register and status reports', terms: 'Initial payment required before confirmation.', sentOn: date(-17), responseDeadline: date(-3) }, decidedOn: date(-9), initialPayment: 0, projectId: null },
+    // Demonstration record: the client did not answer before the deadline, so the app cancels it automatically on load.
+    { id: 'R-104', clientId: 'C-101', title: 'Pharmacy Stock Alerts', requirements: 'Low-stock alerts for clinic pharmacies.', estimatedBudget: 30000, expectedDate: date(60), status: 'Proposal Sent', proposal: { cost: 28000, dueDate: date(60), deliverables: 'Alert service and admin screen', terms: 'Initial payment required before confirmation.', sentOn: date(-16), responseDeadline: date(-2) }, initialPayment: 0, projectId: null },
   ],
   projects: [
     { id: 'P-101', name: 'Patient Portal Redesign', code: 'NOVA-001', clientId: 'C-101', managerId: 'E-101', description: 'A modern digital care experience for patients and clinicians.', startDate: date(-70), dueDate: date(24), budget: 185000, spent: 112400, status: 'Active', openIssues: 0 },
@@ -80,9 +82,9 @@ export const seedData = () => ({
     { id: 'CR-103', projectId: 'P-103', title: 'Offline driver mode', requestedBy: 'Aisha Rahman', date: date(-18), description: 'Enable essential driver actions while offline.', estimatedCost: 24000, additionalDays: 18, resources: 2, status: 'Approved' },
   ],
   meetings: [
-    { id: 'MT-101', title: 'Patient portal sprint review', projectId: 'P-101', date: date(1), time: '10:00', type: 'Sprint review', attendees: 'Delivery team, client' },
-    { id: 'MT-102', title: 'Banking integration checkpoint', projectId: 'P-102', date: date(3), time: '14:30', type: 'Project update', attendees: 'Project team' },
-    { id: 'MT-103', title: 'Fleet release readiness', projectId: 'P-103', date: date(5), time: '11:00', type: 'Planning', attendees: 'Delivery team, client' },
+    { id: 'MT-101', title: 'Patient portal sprint review', projectId: 'P-101', date: date(1), time: '10:00', type: 'Sprint review', attendees: 'Delivery team, client', agenda: 'Demo of onboarding flow; review open defects; agree next sprint scope', outcomes: '', organiser: 'Project Manager', status: 'Scheduled' },
+    { id: 'MT-102', title: 'Banking integration checkpoint', projectId: 'P-102', date: date(3), time: '14:30', type: 'Project update', attendees: 'Project team', agenda: 'Data mapping issue status; integration milestone risk', outcomes: '', organiser: 'Project Manager', status: 'Scheduled' },
+    { id: 'MT-103', title: 'Fleet release readiness', projectId: 'P-103', date: date(5), time: '11:00', type: 'Planning', attendees: 'Delivery team, client', agenda: 'Release checklist; overdue testing tasks; revised go-live date', outcomes: '', organiser: 'Project Manager', status: 'Scheduled' },
   ],
   finance: [
     { id: 'F-101', projectId: 'P-101', type: 'Invoice', description: 'Design milestone', amount: 42000, date: date(-12), status: 'Paid' },
@@ -91,9 +93,9 @@ export const seedData = () => ({
     { id: 'F-104', projectId: 'P-104', type: 'Invoice', description: 'Final delivery', amount: 32000, date: date(-28), status: 'Paid' },
   ],
   supplierPayments: [
-    { id: 'SP-101', supplierId: 'S-101', month: date(-20).slice(0, 7), date: date(-12), description: 'Cloud hosting services', amount: 4200 },
+    { id: 'SP-101', supplierId: 'S-101', month: date(-20).slice(0, 7), date: date(-12), description: 'Cloud hosting services', quantity: 3, unitRate: 1400, amount: 4200 },
     { id: 'SP-102', supplierId: 'S-101', month: date(-20).slice(0, 7), date: date(-10), description: 'Additional storage', amount: 800 },
-    { id: 'SP-103', supplierId: 'S-102', month: date(-20).slice(0, 7), date: date(-8), description: 'Design support', amount: 2600 },
+    { id: 'SP-103', supplierId: 'S-102', month: date(-20).slice(0, 7), date: date(-8), description: 'Design support', quantity: 20, unitRate: 130, amount: 2600 },
   ],
   feedback: [],
   issues: [],

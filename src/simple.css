@@ -130,3 +130,18 @@ td strong { font-weight: 700; }
   .timeline-list li { flex-wrap: wrap; gap: 7px; }
   .timeline-date { width: 100%; flex-basis: 100%; }
 }
+
+/* Enhancements: validation messages, cancellation reasons and statement calculation */
+.form-error { border: 1px solid #e7baba; background: #fff2f2; color: #a13030; padding: 10px 12px; margin: 0; font-size: 13px; line-height: 1.5; }
+.cell-note-alert { color: #a13030; }
+.panel > .statement-calculation { margin: 0 0 0 auto; }
+.statement-calculation { padding: 14px 18px; display: grid; gap: 6px; max-width: 600px; }
+.statement-calculation div { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: #35475f; }
+.statement-calculation dt, .statement-calculation dd { margin: 0; }
+.statement-calculation .statement-total { border-top: 1px solid #dce3ec; padding: 8px 0 0; }
+.sidebar-footer button { display: block; }
+.sidebar-footer button + button { margin-top: 6px; }
+
+/* Client account picker beside the demo role picker */
+.header-pickers { display: flex; align-items: center; gap: 18px; }
+@media (max-width: 650px) { .header-pickers { gap: 8px; } .header-pickers select { max-width: 120px; } }

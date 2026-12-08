@@ -6,6 +6,7 @@ export const isOverdue = (date, completed = false) => !completed && Boolean(date
 export const formatDate = (date, options = { day: 'numeric', month: 'short', year: 'numeric' }) => date ? new Date(`${date}T12:00:00`).toLocaleDateString('en-SG', options) : '—'
 export const money = (amount) => new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 }).format(Number(amount) || 0)
 export const byId = (items, id) => items.find((item) => item.id === id)
+export const projectName = (db, id) => byId(db.projects, id)?.name || 'Unknown project'
 export const projectTasks = (db, id) => db.tasks.filter((item) => item.projectId === id)
 export const projectMilestones = (db, id) => db.milestones.filter((item) => item.projectId === id)
 
@@ -39,3 +40,9 @@ export function projectHealth(db, project) {
 }
 
 export const nextId = (items, prefix) => `${prefix}-${Math.max(100, ...items.map((item) => Number(item.id.split('-')[1]) || 0)) + 1}`
+
+export function addDays(date, days) {
+  const value = new Date(`${date}T12:00:00`)
+  value.setDate(value.getDate() + days)
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+}

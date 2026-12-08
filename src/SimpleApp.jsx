@@ -1,77 +1,59 @@
 import { useEffect, useMemo, useState } from 'react'
 import { roles, rolePeople, seedData } from './data/seed.js'
+import { navigation, seesRequests } from './lib/access.js'
 import { byId, nextId, today } from './lib/project.js'
+import { CLIENT_KEY, DATA_KEY, DEFAULT_CLIENT_ID, loadData, ROLE_KEY } from './lib/storage.js'
 import {
-  acceptProject, addTask, evaluateChange, prepareProposal, recordInitialPayment,
-  recordSupplierPayment, registerSupplier, submitChange, submitRequest,
+  acceptProject, addTask, evaluateChange, expireProposals, prepareProposal, recordInitialPayment,
+  recordMeetingOutcome, recordSupplierPayment, registerClient, registerSupplier, scheduleMeeting, submitChange, submitRequest,
 } from './lib/workflow.js'
 import Dashboard from './pages/SimpleDashboard.jsx'
+import ManagementDashboard from './pages/ManagementDashboard.jsx'
 import {
   ChangesView, ClientsView, EmployeesView, FinanceView, MeetingsView,
   ProjectDetail, ProjectsView, ReportsView, SuppliersView, TasksView,
 } from './pages/SimpleViews.jsx'
 import SimpleForm from './components/SimpleForm.jsx'
 
-const DATA_KEY = 'novatech-nexus-data-v1'
-const ROLE_KEY = 'novatech-nexus-role-v1'
-const navigation = [
-  { id: 'dashboard', label: 'Dashboard', roles },
-  { id: 'clients', label: 'Clients', roles: ['Administrator', 'Project Manager'] },
-  { id: 'projects', label: 'Projects', roles },
-  { id: 'tasks', label: 'Tasks', roles: ['Administrator', 'Project Manager', 'Client', 'Software Engineer'] },
-  { id: 'employees', label: 'Employees', roles: ['Administrator', 'Project Manager'] },
-  { id: 'suppliers', label: 'Suppliers', roles: ['Administrator', 'Project Manager', 'Supplier'] },
-  { id: 'finance', label: 'Finance', roles: ['Administrator', 'Project Manager', 'Finance Officer'] },
-  { id: 'changes', label: 'Change Requests', roles: ['Administrator', 'Project Manager', 'Client'] },
-  { id: 'meetings', label: 'Meetings', roles: ['Administrator', 'Project Manager', 'Client', 'Software Engineer', 'Supplier'] },
-  { id: 'reports', label: 'Reports & Feedback', roles: ['Administrator', 'Project Manager', 'Finance Officer', 'Client'] },
-]
-
-function loadData() {
-  const sample = seedData()
-  try {
-    const saved = JSON.parse(localStorage.getItem(DATA_KEY))
-    if (!saved?.projects || !saved?.tasks) return sample
-    // Add the academic workflow records to data saved by the earlier prototype.
-    const addNew = (key, id) => saved[key]?.some(item => item.id === id) ? saved[key] : [...(saved[key] || []), sample[key].find(item => item.id === id)]
-    return {
-      ...sample, ...saved,
-      requests: saved.requests || sample.requests,
-      feedback: saved.feedback || [],
-      issues: saved.issues || [],
-      supplierPayments: saved.supplierPayments || sample.supplierPayments,
-      projects: addNew('projects', 'P-106'),
-      tasks: addNew('tasks', 'T-116'),
-      milestones: addNew('milestones', 'M-113'),
-      suppliers: (saved.suppliers || sample.suppliers).map(item => ({ ...item, status: item.status === 'Active' ? 'Approved' : item.status })),
-      employees: (saved.employees || sample.employees).map(item => ({ ...sample.employees.find(seed => seed.id === item.id), ...item })),
-    }
-  } catch {
-    return sample
-  }
+const EXPIRY_CHECK_MS = 60 * 1000
+const savedMessages = {
+  request: 'Project request submitted', proposal: 'Proposal sent to the client', initialPayment: 'Initial payment recorded',
+  impact: 'Impact preview saved', supplier: 'Supplier submitted for approval', supplierPayment: 'Supplier service recorded',
+  client: 'Client added', meeting: 'Meeting scheduled', minutes: 'Meeting outcomes recorded',
 }
 
 export default function App() {
   const [db, setDb] = useState(loadData)
-  const [role, setRole] = useState(() => localStorage.getItem(ROLE_KEY) || 'Administrator')
+  const [role, setRole] = useState(() => roles.includes(localStorage.getItem(ROLE_KEY)) ? localStorage.getItem(ROLE_KEY) : 'Administrator')
+  // The Client demo role acts for one client account; it can be switched to any registered client (no login exists).
+  const [clientId, setClientId] = useState(() => localStorage.getItem(CLIENT_KEY) || DEFAULT_CLIENT_ID)
   const [page, setPage] = useState('dashboard')
   const [projectId, setProjectId] = useState(null)
   const [projectSection, setProjectSection] = useState('requests')
   const [detailTab, setDetailTab] = useState('Overview')
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [formError, setFormError] = useState(null)
   const [mobileMenu, setMobileMenu] = useState(false)
 
   useEffect(() => { localStorage.setItem(DATA_KEY, JSON.stringify(db)) }, [db])
   useEffect(() => { localStorage.setItem(ROLE_KEY, role) }, [role])
+  useEffect(() => { localStorage.setItem(CLIENT_KEY, clientId) }, [clientId])
+  // Proposals past their client response deadline are cancelled automatically, also while the app stays open.
+  useEffect(() => {
+    const timer = setInterval(() => setDb(current => expireProposals(current)), EXPIRY_CHECK_MS)
+    return () => clearInterval(timer)
+  }, [])
   useEffect(() => {
     if (!navigation.find(item => item.id === page)?.roles.includes(role)) setPage('dashboard')
     setProjectId(null)
-    if (role === 'Supplier') setProjectSection('projects')
-  }, [role])
+    if (!seesRequests(role)) setProjectSection('projects')
+  }, [role, clientId])
 
-  const projects = useMemo(() => db.projects.filter(item => role === 'Client' ? item.clientId === 'C-101' : role === 'Supplier' ? ['P-101', 'P-103'].includes(item.id) : true), [db, role])
-  const requests = db.requests.filter(item => role === 'Client' ? item.clientId === 'C-101' : role === 'Supplier' ? false : true)
+  const activeClient = byId(db.clients, clientId) || byId(db.clients, DEFAULT_CLIENT_ID) || db.clients[0]
+  const projects = useMemo(() => db.projects.filter(item => role === 'Client' ? item.clientId === activeClient?.id : role === 'Supplier' ? ['P-101', 'P-103'].includes(item.id) : true), [db, role, activeClient])
+  const requests = db.requests.filter(item => role === 'Client' ? item.clientId === activeClient?.id : !seesRequests(role) ? false : true)
+  const person = role === 'Client' ? activeClient?.contact || rolePeople.Client[0] : rolePeople[role][0]
   const projectIds = new Set(projects.map(item => item.id))
   const tasks = db.tasks.filter(item => projectIds.has(item.projectId) && (role !== 'Software Engineer' || item.assigneeId === 'E-102'))
   const changes = db.changes.filter(item => projectIds.has(item.projectId))
@@ -81,7 +63,7 @@ export default function App() {
   function go(destination) {
     setPage(destination)
     setProjectId(null)
-    if (destination === 'projects' && role === 'Supplier') setProjectSection('projects')
+    if (destination === 'projects' && !seesRequests(role)) setProjectSection('projects')
     setMobileMenu(false)
     setNotice(null)
   }
@@ -105,10 +87,20 @@ export default function App() {
     }
   }
 
+  function openModal(next) {
+    setFormError(null)
+    setModal(next)
+  }
+
+  function closeModal() {
+    setFormError(null)
+    setModal(null)
+  }
+
   function saveForm(context, values) {
     const type = context.type
-    const success = run(current => {
-      if (type === 'request') return submitRequest(current, 'C-101', values)
+    const transform = current => {
+      if (type === 'request') return submitRequest(current, activeClient.id, values)
       if (type === 'proposal') return prepareProposal(current, context.id, values)
       if (type === 'initialPayment') return recordInitialPayment(current, context.id, values.amount)
       if (type === 'task') return addTask(current, values)
@@ -116,10 +108,8 @@ export default function App() {
       if (type === 'feedback') return acceptProject(current, context.id, values.rating, values.comment)
       if (type === 'supplier') return registerSupplier(current, { ...values, submittedBy: role === 'Supplier' ? rolePeople.Supplier[0] : null })
       if (type === 'supplierPayment') return recordSupplierPayment(current, values)
-      if (type === 'client') {
-        const client = { ...values, id: nextId(current.clients, 'C'), status: 'Active' }
-        return { ...current, clients: [client, ...current.clients] }
-      }
+      if (type === 'client') return registerClient(current, values, 'Added by staff')
+      if (type === 'register') return registerClient(current, values, 'Self-registered')
       if (type === 'employee') {
         const employee = { ...values, id: nextId(current.employees, 'E'), allocation: Number(values.allocation) }
         return { ...current, employees: [employee, ...current.employees] }
@@ -132,11 +122,9 @@ export default function App() {
         const issue = { id: nextId(current.issues, 'I'), projectId: context.id, title: values.title.trim(), date: today(), status: 'Open' }
         return { ...current, issues: [issue, ...current.issues], projects: current.projects.map(project => project.id === context.id ? { ...project, openIssues: Number(project.openIssues || 0) + 1 } : project) }
       }
-      if (type === 'change') return submitChange(current, values.projectId, values.title, values.description, rolePeople[role][0])
-      if (type === 'meeting') {
-        const meeting = { id: nextId(current.meetings, 'MT'), ...values }
-        return { ...current, meetings: [meeting, ...current.meetings] }
-      }
+      if (type === 'change') return submitChange(current, values.projectId, values.title, values.description, person)
+      if (type === 'meeting') return scheduleMeeting(current, values, `${role} (${person})`)
+      if (type === 'minutes') return recordMeetingOutcome(current, context.id, values.outcomes)
       if (type === 'finalPayment') {
         const amount = Number(values.amount)
         if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid amount.')
@@ -148,34 +136,54 @@ export default function App() {
         }
       }
       throw new Error('Unknown form type.')
-    }, 'Record saved')
-    if (success) setModal(null)
+    }
+    let next
+    try {
+      next = transform(db)
+    } catch (error) {
+      // Keep the dialog open so the user can correct the entry.
+      setFormError(error.message)
+      return
+    }
+    setDb(next)
+    setModal(null)
+    setFormError(null)
+    if (type === 'register') {
+      const client = next.clients[0]
+      // Continue the demonstration as the new client so it can submit its first project request.
+      setClientId(client.id)
+      setRole('Client')
+      setPage('dashboard')
+      setNotice({ text: `Client registered: ${client.name} (${client.id}). You are now using the Client role for this company. Demonstration only: no password or login account is created.`, error: false })
+    } else setNotice({ text: savedMessages[type] || 'Record saved', error: false })
   }
 
   function resetData() {
     if (window.confirm('Reset the local demonstration data?')) {
-      setDb(seedData())
+      setDb(expireProposals(seedData()))
+      setClientId(DEFAULT_CLIENT_ID)
       go('dashboard')
       setNotice({ text: 'Demo data reset', error: false })
     }
   }
 
-  const common = { db, role, projects, requests, tasks, changes, meetings, openModal: setModal, openProject, run }
+  const common = { db, role, projects, requests, tasks, changes, meetings, openModal, openProject, run }
   const activePage = navigation.find(item => item.id === page)?.label || 'Dashboard'
 
   return <div className="app-layout">
     <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
       <div className="brand"><strong>NovaTech Nexus</strong><small>Project management prototype</small></div>
       <nav aria-label="Main navigation">{navigation.filter(item => item.roles.includes(role)).map(item => <button key={item.id} className={page === item.id ? 'active' : ''} onClick={() => go(item.id)}>{item.label}</button>)}</nav>
-      <div className="sidebar-footer"><p>Local demonstration only</p><button onClick={resetData}>Reset sample data</button></div>
+      <div className="sidebar-footer"><p>Local demonstration only</p><button onClick={() => { openModal({ type: 'register' }); setMobileMenu(false) }}>Register as client</button><button onClick={resetData}>Reset sample data</button></div>
     </aside>
     {mobileMenu && <button className="menu-overlay" aria-label="Close menu" onClick={() => setMobileMenu(false)} />}
     <div className="main-area">
-      <header className="header"><div className="header-left"><button className="menu-button" onClick={() => setMobileMenu(true)} aria-label="Open menu">☰</button><span>{activePage}</span></div><label className="role-picker"><span>Demo role</span><select value={role} onChange={event => { setRole(event.target.value); setNotice(null) }}>{roles.map(item => <option key={item}>{item}</option>)}</select></label></header>
+      <header className="header"><div className="header-left"><button className="menu-button" onClick={() => setMobileMenu(true)} aria-label="Open menu">☰</button><span>{activePage}</span></div><div className="header-pickers"><label className="role-picker"><span>Demo role</span><select value={role} onChange={event => { setRole(event.target.value); setNotice(null) }}>{roles.map(item => <option key={item}>{item}</option>)}</select></label>{role === 'Client' && <label className="role-picker"><span>Client account</span><select value={activeClient?.id} onChange={event => { setClientId(event.target.value); setNotice(null) }}>{db.clients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}</div></header>
       <main className="content">
         {notice && <div className={`notice ${notice.error ? 'notice-error' : ''}`} role="status">{notice.text}<button aria-label="Dismiss message" onClick={() => setNotice(null)}>×</button></div>}
-        {page === 'dashboard' && <Dashboard {...{ db, projects, requests, tasks, role, openProject, go }} openRequests={() => { go('projects'); setProjectSection('requests') }} />}
-        {page === 'projects' && (selectedProject ? <><button className="back-button" onClick={() => setProjectId(null)}>← Back to projects</button><ProjectDetail {...{ db, role, project: selectedProject, tab: detailTab, setTab: setDetailTab, openModal: setModal, run }} /></> : <ProjectsView {...common} section={projectSection} setSection={setProjectSection} />)}
+        {page === 'dashboard' && role === 'Management' && <ManagementDashboard {...{ db, projects, openProject }} />}
+        {page === 'dashboard' && role !== 'Management' && <Dashboard {...{ db, projects, requests, tasks, role, openProject, go }} clientName={role === 'Client' ? activeClient?.name : null} openRequests={() => { go('projects'); setProjectSection('requests') }} />}
+        {page === 'projects' && (selectedProject ? <><button className="back-button" onClick={() => setProjectId(null)}>← Back to projects</button><ProjectDetail {...{ db, role, project: selectedProject, tab: detailTab, setTab: setDetailTab, openModal, run }} /></> : <ProjectsView {...common} section={projectSection} setSection={setProjectSection} />)}
         {page === 'tasks' && <TasksView {...common} />}
         {page === 'clients' && <ClientsView {...common} />}
         {page === 'employees' && <EmployeesView {...common} />}
@@ -186,6 +194,6 @@ export default function App() {
         {page === 'reports' && <ReportsView {...common} />}
       </main>
     </div>
-    {modal && <SimpleForm modal={modal} db={db} projects={projects} onClose={() => setModal(null)} onSave={saveForm} />}
+    {modal && <SimpleForm modal={modal} db={db} projects={projects} error={formError} onClose={closeModal} onSave={saveForm} />}
   </div>
 }
